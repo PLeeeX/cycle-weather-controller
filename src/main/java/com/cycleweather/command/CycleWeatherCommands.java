@@ -43,15 +43,6 @@ import java.util.function.Supplier;
  * - /weatherweight cooldown <enabled> [segments]
  */
 public final class CycleWeatherCommands {
-	private static final SuggestionProvider<CommandSourceStack> CYCLE_WEIGHT_SUGGESTIONS =
-		(ctx, builder) -> suggestValues(List.of("1", "2", "3", "4", "6", "5"), builder);
-
-	private static final SuggestionProvider<CommandSourceStack> WEATHER_STAGE1_SUGGESTIONS =
-		(ctx, builder) -> suggestValues(List.of("8", "2", "7", "3", "9", "1"), builder);
-
-	private static final SuggestionProvider<CommandSourceStack> WEATHER_STAGE2_SUGGESTIONS =
-		(ctx, builder) -> suggestValues(List.of("3", "1", "4", "2", "5"), builder);
-
 	private static CompletableFuture<Suggestions> suggestValues(List<String> values, SuggestionsBuilder builder) {
 		String remaining = builder.getRemainingLowerCase();
 		for (String value : values) {
@@ -60,6 +51,27 @@ public final class CycleWeatherCommands {
 			}
 		}
 		return builder.buildFuture();
+	}
+
+	@SuppressWarnings("unchecked")
+	public static SuggestionProvider<CommandSourceStack> literalSuggestions(String... values) {
+		try {
+			Class<?> cls = Class.forName("net.minecraft.commands.suggestions.SuggestLiteralString");
+			Method factory = cls.getMethod("suggestLiteral", String[].class);
+			Object created = factory.invoke(null, (Object) values);
+			if (created instanceof SuggestionProvider<?>) {
+				return (SuggestionProvider<CommandSourceStack>) created;
+			}
+		} catch (ClassNotFoundException ignored) {
+			// Minecraft 26.1-26.3 uses Brigadier SuggestionProvider lambda directly
+		} catch (ReflectiveOperationException ex) {
+			CycleWeatherMod.LOGGER.warn(
+				"Failed to resolve MC 26.4+ SuggestLiteralString; falling back to Brigadier suggestions.",
+				ex
+			);
+		}
+		List<String> list = List.of(values);
+		return (ctx, builder) -> suggestValues(list, builder);
 	}
 
 	private CycleWeatherCommands() {
@@ -136,14 +148,18 @@ public final class CycleWeatherCommands {
 			return;
 		}
 		PermissionCheck opCheck = new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER);
+		SuggestionProvider<CommandSourceStack> cycleWeightSuggestions = literalSuggestions("1", "2", "3", "4", "6", "5");
+		SuggestionProvider<CommandSourceStack> weatherStage1Suggestions = literalSuggestions("8", "2", "7", "3", "9", "1");
+		SuggestionProvider<CommandSourceStack> weatherStage2Suggestions = literalSuggestions("3", "1", "4", "2", "5");
+
 		dispatcher.register(
 			Commands.literal("cycle")
 				.requires(Commands.hasPermission(opCheck))
 				.then(Commands.literal("ratio")
 					.then(Commands.argument("dayWeight", wordArgument())
-						.suggests(CYCLE_WEIGHT_SUGGESTIONS)
+						.suggests(cycleWeightSuggestions)
 						.then(Commands.argument("nightWeight", wordArgument())
-							.suggests(CYCLE_WEIGHT_SUGGESTIONS)
+							.suggests(cycleWeightSuggestions)
 							.executes(ctx -> executeCycleRatio(
 								ctx.getSource(),
 								StringArgumentType.getString(ctx, "dayWeight"),
@@ -162,9 +178,9 @@ public final class CycleWeatherCommands {
 				.requires(Commands.hasPermission(opCheck))
 				.then(Commands.literal("ratio")
 					.then(Commands.argument("clearWeight", wordArgument())
-						.suggests(WEATHER_STAGE1_SUGGESTIONS)
+						.suggests(weatherStage1Suggestions)
 						.then(Commands.argument("badWeatherWeight", wordArgument())
-							.suggests(WEATHER_STAGE1_SUGGESTIONS)
+							.suggests(weatherStage1Suggestions)
 							.executes(ctx -> executeWeatherStage1(
 								ctx.getSource(),
 								StringArgumentType.getString(ctx, "clearWeight"),
@@ -172,9 +188,9 @@ public final class CycleWeatherCommands {
 							)))))
 				.then(Commands.literal("storm")
 					.then(Commands.argument("rainWeight", wordArgument())
-						.suggests(WEATHER_STAGE2_SUGGESTIONS)
+						.suggests(weatherStage2Suggestions)
 						.then(Commands.argument("thunderWeight", wordArgument())
-							.suggests(WEATHER_STAGE2_SUGGESTIONS)
+							.suggests(weatherStage2Suggestions)
 							.executes(ctx -> executeWeatherStage2(
 								ctx.getSource(),
 								StringArgumentType.getString(ctx, "rainWeight"),

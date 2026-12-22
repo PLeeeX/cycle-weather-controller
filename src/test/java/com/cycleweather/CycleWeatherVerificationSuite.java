@@ -17,6 +17,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.SerializableArgument;
+import net.minecraft.commands.suggestions.CustomSuggestion;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.server.permissions.PermissionProviderCheck;
 import net.minecraft.server.permissions.PermissionSet;
@@ -78,6 +79,9 @@ public final class CycleWeatherVerificationSuite {
 	private static void assertAllArgumentsSerializable(CommandNode<CommandSourceStack> node) {
 		if (node instanceof ArgumentCommandNode<CommandSourceStack, ?> argNode) {
 			SerializableArgument.castOrThrow(argNode.getType());
+			if (argNode.getCustomSuggestions() != null) {
+				CustomSuggestion.castOrThrow(argNode.getCustomSuggestions());
+			}
 		}
 		for (CommandNode<CommandSourceStack> child : node.getChildren()) {
 			assertAllArgumentsSerializable(child);
