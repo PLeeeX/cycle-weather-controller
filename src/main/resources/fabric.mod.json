@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "id": "cycleweather",
+  "version": "${version}",
+  "name": "Cycle & Weather Ratio Controller",
+  "description": "Server-authoritative day/night ratio controller (preserving 24,000-tick total and fixed sunrise/sunset) and two-stage weighted weather lottery controller for Fabric 26+.",
+  "authors": [
+    "yatztaki"
+  ],
+  "contact": {
+    "homepage": "https://github.com/PLeeeX/cycle-weather-controller",
+    "sources": "https://github.com/PLeeeX/cycle-weather-controller",
+    "issues": "https://github.com/PLeeeX/cycle-weather-controller/issues"
+  },
+  "license": "MIT",
+  "icon": "assets/cycleweather/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.cycleweather.CycleWeatherMod"
+    ],
+    "server": [
+      "com.cycleweather.CycleWeatherServerMod"
+    ],
+    "client": [
+      "com.cycleweather.client.CycleWeatherClientMod"
+    ]
+  },
+  "mixins": [
+    "cycleweather.mixins.json",
+    {
+      "config": "cycleweather.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.18.4",
+    "minecraft": ">=26.1 <27.0",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
