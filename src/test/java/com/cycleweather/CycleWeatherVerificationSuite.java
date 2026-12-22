@@ -11,10 +11,12 @@ import com.cycleweather.core.WeatherLotteryController;
 import com.cycleweather.core.WeatherLotterySnapshot;
 import com.cycleweather.core.WeatherOutcome;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
 import net.minecraft.SharedConstants;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.SerializableArgument;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.server.permissions.PermissionProviderCheck;
 import net.minecraft.server.permissions.PermissionSet;
@@ -68,8 +70,18 @@ public final class CycleWeatherVerificationSuite {
 			PermissionProviderCheck<?> providerCheck = (PermissionProviderCheck<?>) root.getRequirement();
 			assertTrue(!providerCheck.test(() -> PermissionSet.NO_PERMISSIONS), "/" + literal + " must deny non-OP");
 			assertTrue(providerCheck.test(() -> PermissionSet.ALL_PERMISSIONS), "/" + literal + " must allow OP");
+			assertAllArgumentsSerializable(root);
 		}
 		passed++;
+	}
+
+	private static void assertAllArgumentsSerializable(CommandNode<CommandSourceStack> node) {
+		if (node instanceof ArgumentCommandNode<CommandSourceStack, ?> argNode) {
+			SerializableArgument.castOrThrow(argNode.getType());
+		}
+		for (CommandNode<CommandSourceStack> child : node.getChildren()) {
+			assertAllArgumentsSerializable(child);
+		}
 	}
 
 	private static void testCycleTotalPreservation(double dayWeight, double nightWeight, int days) {

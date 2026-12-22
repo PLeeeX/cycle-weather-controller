@@ -11,6 +11,7 @@ import com.cycleweather.core.WeatherLotteryController;
 import com.cycleweather.core.WeatherLotterySnapshot;
 import com.cycleweather.core.WeatherOutcome;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -26,9 +27,11 @@ import net.minecraft.server.permissions.PermissionCheck;
 import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.server.permissions.Permissions;
 
+import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 
 /**
  * Registers OP-only Brigadier commands:
@@ -74,6 +77,56 @@ public final class CycleWeatherCommands {
 		return permissions != null && permissions.hasPermission(Permissions.COMMANDS_GAMEMASTER);
 	}
 
+	@SuppressWarnings("unchecked")
+	private static <T> ArgumentType<T> resolveSerializableArgument(
+		String mc264ClassName,
+		String factoryMethodName,
+		Supplier<ArgumentType<T>> brigadierFallback
+	) {
+		try {
+			Class<?> argClass = Class.forName(mc264ClassName);
+			Method factory = argClass.getMethod(factoryMethodName);
+			Object created = factory.invoke(null);
+			if (created instanceof ArgumentType<?>) {
+				return (ArgumentType<T>) created;
+			}
+		} catch (ClassNotFoundException ignored) {
+			// Minecraft 26.1-26.3 uses raw Brigadier ArgumentType directly
+		} catch (ReflectiveOperationException ex) {
+			CycleWeatherMod.LOGGER.warn(
+				"Failed to resolve MC 26.4+ SerializableArgument {}.{}(); falling back to Brigadier argument.",
+				mc264ClassName,
+				factoryMethodName,
+				ex
+			);
+		}
+		return brigadierFallback.get();
+	}
+
+	public static ArgumentType<String> wordArgument() {
+		return resolveSerializableArgument(
+			"net.minecraft.commands.arguments.StringArgument",
+			"word",
+			StringArgumentType::word
+		);
+	}
+
+	public static ArgumentType<Boolean> boolArgument() {
+		return resolveSerializableArgument(
+			"net.minecraft.commands.arguments.BooleanArgument",
+			"bool",
+			BoolArgumentType::bool
+		);
+	}
+
+	public static ArgumentType<Integer> integerArgument() {
+		return resolveSerializableArgument(
+			"net.minecraft.commands.arguments.IntegerArgument",
+			"integer",
+			IntegerArgumentType::integer
+		);
+	}
+
 	public static void registerCommands(
 		CommandDispatcher<CommandSourceStack> dispatcher,
 		CommandBuildContext registryAccess,
@@ -87,9 +140,9 @@ public final class CycleWeatherCommands {
 			Commands.literal("cycle")
 				.requires(Commands.hasPermission(opCheck))
 				.then(Commands.literal("ratio")
-					.then(Commands.argument("dayWeight", StringArgumentType.word())
+					.then(Commands.argument("dayWeight", wordArgument())
 						.suggests(CYCLE_WEIGHT_SUGGESTIONS)
-						.then(Commands.argument("nightWeight", StringArgumentType.word())
+						.then(Commands.argument("nightWeight", wordArgument())
 							.suggests(CYCLE_WEIGHT_SUGGESTIONS)
 							.executes(ctx -> executeCycleRatio(
 								ctx.getSource(),
@@ -108,9 +161,9 @@ public final class CycleWeatherCommands {
 			Commands.literal("weatherweight")
 				.requires(Commands.hasPermission(opCheck))
 				.then(Commands.literal("ratio")
-					.then(Commands.argument("clearWeight", StringArgumentType.word())
+					.then(Commands.argument("clearWeight", wordArgument())
 						.suggests(WEATHER_STAGE1_SUGGESTIONS)
-						.then(Commands.argument("badWeatherWeight", StringArgumentType.word())
+						.then(Commands.argument("badWeatherWeight", wordArgument())
 							.suggests(WEATHER_STAGE1_SUGGESTIONS)
 							.executes(ctx -> executeWeatherStage1(
 								ctx.getSource(),
@@ -118,9 +171,9 @@ public final class CycleWeatherCommands {
 								StringArgumentType.getString(ctx, "badWeatherWeight")
 							)))))
 				.then(Commands.literal("storm")
-					.then(Commands.argument("rainWeight", StringArgumentType.word())
+					.then(Commands.argument("rainWeight", wordArgument())
 						.suggests(WEATHER_STAGE2_SUGGESTIONS)
-						.then(Commands.argument("thunderWeight", StringArgumentType.word())
+						.then(Commands.argument("thunderWeight", wordArgument())
 							.suggests(WEATHER_STAGE2_SUGGESTIONS)
 							.executes(ctx -> executeWeatherStage2(
 								ctx.getSource(),
@@ -128,13 +181,13 @@ public final class CycleWeatherCommands {
 								StringArgumentType.getString(ctx, "thunderWeight")
 							)))))
 				.then(Commands.literal("cooldown")
-					.then(Commands.argument("enabled", BoolArgumentType.bool())
+					.then(Commands.argument("enabled", boolArgument())
 						.executes(ctx -> executeWeatherCooldown(
 							ctx.getSource(),
 							BoolArgumentType.getBool(ctx, "enabled"),
 							null
 						))
-						.then(Commands.argument("segments", IntegerArgumentType.integer())
+						.then(Commands.argument("segments", integerArgument())
 							.executes(ctx -> executeWeatherCooldown(
 								ctx.getSource(),
 								BoolArgumentType.getBool(ctx, "enabled"),
