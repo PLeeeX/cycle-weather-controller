@@ -1,5 +1,6 @@
 package com.cycleweather;
 
+import com.cycleweather.command.CycleWeatherCommands;
 import com.cycleweather.config.ConfigOperationResult;
 import com.cycleweather.config.ConfigValidator;
 import com.cycleweather.config.CycleWeatherConfig;
@@ -9,6 +10,14 @@ import com.cycleweather.core.CycleRateCalculator;
 import com.cycleweather.core.WeatherLotteryController;
 import com.cycleweather.core.WeatherLotterySnapshot;
 import com.cycleweather.core.WeatherOutcome;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.tree.CommandNode;
+import net.minecraft.SharedConstants;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.server.permissions.PermissionProviderCheck;
+import net.minecraft.server.permissions.PermissionSet;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -38,8 +47,29 @@ public final class CycleWeatherVerificationSuite {
 		testWeatherTwoStageDistributionAndDefaultCooldownOff();
 		testWeatherThunderCooldownSuppression();
 		testConfigBackupValidationAndRejectionGuards();
+		testCommandRegistrationAndPermissionProviderCheck();
 
 		System.out.println("[CycleWeatherVerificationSuite] ALL " + passed + " CHECKS PASSED.");
+	}
+
+	private static void testCommandRegistrationAndPermissionProviderCheck() {
+		SharedConstants.tryDetectVersion();
+		Bootstrap.bootStrap();
+		CommandDispatcher<CommandSourceStack> dispatcher = new CommandDispatcher<>();
+		CycleWeatherCommands.registerCommands(dispatcher, null, Commands.CommandSelection.INTEGRATED);
+
+		for (String literal : new String[] { "cycle", "weatherweight" }) {
+			CommandNode<CommandSourceStack> root = dispatcher.getRoot().getChild(literal);
+			assertTrue(root != null, "/" + literal + " root node must be registered");
+			assertTrue(
+				root.getRequirement() instanceof PermissionProviderCheck<?>,
+				"/" + literal + " requirement must be vanilla PermissionProviderCheck for MC 26.4.1+ CommandBox"
+			);
+			PermissionProviderCheck<?> providerCheck = (PermissionProviderCheck<?>) root.getRequirement();
+			assertTrue(!providerCheck.test(() -> PermissionSet.NO_PERMISSIONS), "/" + literal + " must deny non-OP");
+			assertTrue(providerCheck.test(() -> PermissionSet.ALL_PERMISSIONS), "/" + literal + " must allow OP");
+		}
+		passed++;
 	}
 
 	private static void testCycleTotalPreservation(double dayWeight, double nightWeight, int days) {

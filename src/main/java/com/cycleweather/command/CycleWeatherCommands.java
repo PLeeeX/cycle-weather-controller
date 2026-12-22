@@ -1,5 +1,6 @@
 package com.cycleweather.command;
 
+import com.cycleweather.CycleWeatherMod;
 import com.cycleweather.config.ConfigOperationResult;
 import com.cycleweather.config.ConfigValidator;
 import com.cycleweather.config.CycleWeatherConfig;
@@ -21,6 +22,8 @@ import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.server.permissions.Permissions;
 
 import java.util.List;
@@ -63,18 +66,26 @@ public final class CycleWeatherCommands {
 		CommandRegistrationCallback.EVENT.register(CycleWeatherCommands::registerCommands);
 	}
 
-	private static boolean hasOperatorPermission(CommandSourceStack source) {
-		return source != null && source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER);
+	public static boolean hasOperatorPermission(CommandSourceStack source) {
+		return source != null && hasOperatorPermission(source.permissions());
 	}
 
-	private static void registerCommands(
+	public static boolean hasOperatorPermission(PermissionSet permissions) {
+		return permissions != null && permissions.hasPermission(Permissions.COMMANDS_GAMEMASTER);
+	}
+
+	public static void registerCommands(
 		CommandDispatcher<CommandSourceStack> dispatcher,
 		CommandBuildContext registryAccess,
 		Commands.CommandSelection environment
 	) {
+		if (dispatcher == null) {
+			return;
+		}
+		PermissionCheck opCheck = new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER);
 		dispatcher.register(
 			Commands.literal("cycle")
-				.requires(CycleWeatherCommands::hasOperatorPermission)
+				.requires(Commands.hasPermission(opCheck))
 				.then(Commands.literal("ratio")
 					.then(Commands.argument("dayWeight", StringArgumentType.word())
 						.suggests(CYCLE_WEIGHT_SUGGESTIONS)
@@ -95,7 +106,7 @@ public final class CycleWeatherCommands {
 
 		dispatcher.register(
 			Commands.literal("weatherweight")
-				.requires(CycleWeatherCommands::hasOperatorPermission)
+				.requires(Commands.hasPermission(opCheck))
 				.then(Commands.literal("ratio")
 					.then(Commands.argument("clearWeight", StringArgumentType.word())
 						.suggests(WEATHER_STAGE1_SUGGESTIONS)
@@ -129,6 +140,10 @@ public final class CycleWeatherCommands {
 								BoolArgumentType.getBool(ctx, "enabled"),
 								IntegerArgumentType.getInteger(ctx, "segments")
 							)))))
+		);
+		CycleWeatherMod.LOGGER.info(
+			"Registered OP-only /cycle and /weatherweight commands (environment={}).",
+			environment
 		);
 	}
 
