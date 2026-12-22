@@ -1,5 +1,7 @@
 # Cycle & Weather Ratio Controller (`cycleweather`)
 
+> **日本語の解説・使い方ドキュメント**: [README.ja.md](README.ja.md)
+
 A server-authoritative Fabric mod for **Minecraft 26.x** (Java 25) that lets you customize the Overworld **Day/Night length ratio** (while preserving the exact 24,000-tick full day and fixed 1,000-tick sunrise/sunset phases) alongside a **two-stage weighted weather lottery** with thunder cooldown protection.
 
 ## Key Features
